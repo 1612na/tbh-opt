@@ -1,0 +1,139 @@
+# config.yaml — TBH Bot
+# Centraliza todos os parâmetros ajustáveis do bot. Nenhum "magic number"
+# deve viver no código-fonte; tudo o que for específico de ambiente,
+# resolução de tela ou tuning de detecção entra aqui.
+
+# ---------------------------------------------------------------------------
+# Loop principal
+# ---------------------------------------------------------------------------
+loop:
+  # Intervalo (em segundos) entre cada iteração do loop quando nenhuma ação
+  # foi executada (nem chest nem stash). Evita polling agressivo da tela.
+  interval_seconds: 2.0
+
+  # Intervalo (em segundos) após executar uma ação (clique em chest ou em
+  # stash), antes de capturar a tela novamente. Dá tempo da UI do jogo
+  # reagir/animar antes da próxima detecção. Chests stackam no mesmo icone,
+  # entao um valor baixo demais faz o bot clicar de novo antes da animacao
+  # de abertura terminar (autocorrige no proximo ciclo, mas desperdica
+  # cliques). Ajuste para cima se ainda notar cliques durante a animacao.
+  post_action_delay_seconds: 1.0
+
+  # Quando o inventario esta cheio e o bot clica num chest, o jogo mostra
+  # um alerta de texto ("inventario cheio") que dura apenas ~2 segundos e
+  # depois desaparece. Esse delay (mais curto que o post_action_delay) e
+  # usado so apos um clique em chest, para tirar um segundo screenshot a
+  # tempo de capturar esse alerta antes que ele suma.
+  full_alert_check_delay_seconds: 0.4
+
+  # Se o bot clicar em Stash All N vezes seguidas sem o inventario deixar
+  # de aparecer como cheio (ou seja, o estado nunca volta a permitir abrir
+  # chest), significa que a aba atual da stash tambem esta cheia. Nesse
+  # caso o bot troca para a proxima aba (1->2->...->6->1) e zera a
+  # contagem. Esse contador conta TODO clique em Stash All seguido, nao
+  # so os disparados pelo alerta pos-chest - foi um bug em produção em
+  # 2026-06-28: o bot ficou preso clicando so em Stash All por horas
+  # porque o contador antigo so existia dentro do fluxo de abrir chest.
+  max_consecutive_full_attempts: 3
+
+# ---------------------------------------------------------------------------
+# Detecção de imagem (template matching com OpenCV)
+# ---------------------------------------------------------------------------
+detection:
+  # Confiança mínima (0.0 a 1.0) para considerar um template encontrado.
+  # Valores mais altos reduzem falsos positivos, mas podem não detectar
+  # o elemento se a UI tiver leve variação visual (escala, antialiasing).
+  confidence_threshold: 0.85
+
+  # Diretório base onde os templates (recortes de UI) estão salvos.
+  templates_dir: "assets/templates"
+
+  templates:
+    # Existem 3 tipos visuais de chest (normal, rare, boss), mas a mecânica
+    # de abertura é idêntica para todos: apenas clicar nele. O bot deve
+    # tentar localizar cada um destes templates na tela e clicar no
+    # primeiro que encontrar. Se o arquivo de um tipo ainda não existir em
+    # assets/templates (ex.: boss_chest_icon.png), esse tipo deve ser
+    # ignorado silenciosamente em vez de quebrar o loop.
+    chests:
+      normal: "normal_chest_icon.png"
+      rare: "rare_chest_icon.png"
+      boss: "boss_chest_icon.png"
+    stash_button: "stash_button.png"
+    # O icone do chest nao troca de aparencia quando o inventario esta
+    # cheio (isso foi tentado e nao funcionou de forma confiavel). O sinal
+    # real e um alerta de texto que aparece brevemente apos o clique no
+    # chest. Mantemos os dois templates e qualquer um que bater conta como
+    # "inventario cheio".
+    inventory_full:
+      - "inventory_full.png"
+      - "inventory_full_alert.png"
+
+# ---------------------------------------------------------------------------
+# Abas da Stash
+# ---------------------------------------------------------------------------
+# A stash tem 6 abas numeradas (1 a 6) lado a lado, perto do botao Stash
+# All. Em vez de um template por numero, usamos o botao Stash All (que ja
+# e detectado de forma confiavel) como ancora, e cada aba e clicada num
+# deslocamento [dx, dy] fixo em pixels relativo a essa ancora. Medido por
+# inspecao visual do screenshot em 2026-06-27; se a UI do jogo mudar de
+# layout, estes valores precisam ser remedidos.
+stash_tabs:
+  offsets:
+    - [-173, -339]  # aba 1
+    - [-127, -339]  # aba 2
+    - [-83, -339]   # aba 3
+    - [-41, -339]   # aba 4
+    - [1, -339]     # aba 5
+    - [43, -339]    # aba 6
+
+# ---------------------------------------------------------------------------
+# Captura de tela (mss)
+# ---------------------------------------------------------------------------
+screen_capture:
+  # Índice do monitor a capturar segundo a convenção do mss:
+  # 0 = todos os monitores combinados, 1 = monitor primário, 2 = secundário...
+  # Usar 0 evita que o bot fique preso a um monitor especifico: como a
+  # janela do jogo pode ser movida entre as telas, capturar tudo garante
+  # que o chest/stash sejam encontrados independente de onde a janela esta.
+  # O offset de coordenadas (ScreenCapture.get_monitor_offset) ja cobre a
+  # conversao correta para clique em qualquer monitor dentro dessa captura.
+  monitor_index: 0
+
+# ---------------------------------------------------------------------------
+# Mouse (pyautogui) — cliques humanizados
+# ---------------------------------------------------------------------------
+mouse:
+  # Duração mínima/máxima (em segundos) do movimento do mouse até o alvo.
+  # Um valor aleatório dentro desse intervalo é escolhido a cada clique
+  # para evitar um padrão de movimento sempre idêntico. Mantido baixo de
+  # propósito: o usuário usa o PC para outras coisas enquanto o bot roda,
+  # então o cursor deve "roubar" o mouse pelo menor tempo possível. Se for
+  # necessário um atraso adicional, usar pre_click_delay (abaixo) em vez
+  # de aumentar isto aqui — o movimento em si deve continuar rápido.
+  move_duration_min_seconds: 0.05
+  move_duration_max_seconds: 0.12
+
+  # Pequeno atraso (em segundos) entre o fim do movimento e o clique,
+  # simulando o tempo de reação humano antes de pressionar o botão.
+  pre_click_delay_min_seconds: 0.05
+  pre_click_delay_max_seconds: 0.2
+
+  # Depois do clique, move o cursor de volta para a posição em que estava
+  # antes (onde o usuário deixou o mouse). Evita que o bot "roube" o mouse
+  # permanentemente enquanto o usuário faz outras coisas no PC.
+  restore_cursor_position: true
+
+  # Failsafe do pyautogui: mover o cursor para o canto superior esquerdo
+  # da tela interrompe qualquer ação do bot imediatamente.
+  failsafe: true
+
+# ---------------------------------------------------------------------------
+# Coordenadas de fallback
+# ---------------------------------------------------------------------------
+# Usadas apenas se o template matching falhar repetidamente e for necessário
+# um ponto fixo de referência (ex.: posição conhecida da janela do jogo).
+# Definidas em coordenadas absolutas de tela (pixels).
+fallback_coordinates:
+  chest_icon: null        # ex.: [x, y] — null desativa o fallback
+  stash_button: null      # ex.: [x, y] — null desativa o fallback
