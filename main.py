@@ -7,6 +7,7 @@ import pyautogui
 import yaml
 
 from src.application.bot_decision import ActionType, BotDecision
+from src.application.bot_stats import BotStats
 from src.application.interfaces import IMouseController
 from src.application.stash_attempt_tracker import StashAttemptTracker
 from src.domain.game_state import ChestType, GameState
@@ -92,6 +93,9 @@ def run() -> None:
     full_alert_check_delay = config["loop"]["full_alert_check_delay_seconds"]
     max_consecutive_full_attempts = config["loop"]["max_consecutive_full_attempts"]
     stash_attempt_tracker = StashAttemptTracker(max_attempts=max_consecutive_full_attempts)
+    stats_summary_interval = config["loop"]["stats_summary_interval_minutes"] * 60
+    bot_stats = BotStats()
+    last_summary_at = time.monotonic()
 
     _log("TBH Bot iniciado. Mova o mouse para o canto superior esquerdo da tela para parar.")
 
@@ -108,16 +112,20 @@ def run() -> None:
             if action.action_type == ActionType.STASH:
                 _log(f"[stash] clicando em {action.position}")
                 stash_clicker.click(action.position)
+                bot_stats.record_stash_click()
 
                 if stash_attempt_tracker.record_attempt():
                     _log("[stash] inventario nao esvaziou apos varias tentativas - trocando de aba da stash")
                     stash_tab_switcher.switch_to_next_tab(action.position)
+                    bot_stats.record_tab_switch()
 
                 time.sleep(post_action_delay)
             elif action.action_type == ActionType.OPEN_CHEST:
                 stash_attempt_tracker.reset()
-                _log(f"[chest:{state.visible_chest.chest_type.value}] clicando em {action.position}")
+                chest_type = state.visible_chest.chest_type
+                _log(f"[chest:{chest_type.value}] clicando em {action.position}")
                 chest_clicker.click(action.position)
+                bot_stats.record_chest_opened(chest_type)
 
                 time.sleep(full_alert_check_delay)
                 alert_screenshot = screen_capture.capture()
@@ -127,14 +135,21 @@ def run() -> None:
                     if stash_position is not None:
                         _log(f"[stash] clicando em {stash_position}")
                         stash_clicker.click(stash_position)
+                        bot_stats.record_stash_click()
 
                 time.sleep(post_action_delay)
             else:
                 time.sleep(loop_interval)
+
+            if time.monotonic() - last_summary_at >= stats_summary_interval:
+                _log(f"[stats] {bot_stats.summary()}")
+                last_summary_at = time.monotonic()
     except pyautogui.FailSafeException:
         _log("Failsafe ativado. Bot interrompido.")
+        _log(f"[stats] {bot_stats.summary()}")
     except KeyboardInterrupt:
         _log("Interrompido pelo usuário.")
+        _log(f"[stats] {bot_stats.summary()}")
 
 
 if __name__ == "__main__":

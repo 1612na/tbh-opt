@@ -67,6 +67,14 @@ Sem essa calibração, o bot pode simplesmente não encontrar nada (mais seguro)
 - `Ctrl+C` na janela do terminal, ou
 - mova o mouse para o **canto superior esquerdo da tela** (failsafe do `pyautogui` — interrompe qualquer ação imediatamente).
 
+### Estatísticas no log
+
+Além do log de cada ação (`[chest:tipo] clicando em (...)`, `[stash] clicando em (...)`), o bot imprime um resumo periódico (a cada `loop.stats_summary_interval_minutes`, padrão 10 minutos) e também ao ser interrompido:
+
+```
+[stats] Tempo de execucao: 1h23m45s | Chests abertos: normal=12, rare=5, boss=1 (total=18, 9.7/h) | Cliques em Stash All: 6 | Trocas de aba: 1
+```
+
 ## Rodando os testes
 
 ```powershell

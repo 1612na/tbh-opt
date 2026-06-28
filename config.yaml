@@ -36,6 +36,12 @@ loop:
   # porque o contador antigo so existia dentro do fluxo de abrir chest.
   max_consecutive_full_attempts: 3
 
+  # Intervalo (em minutos) entre resumos de estatisticas impressos no log
+  # durante a execucao (chests abertos por tipo, cliques em stash, trocas
+  # de aba, tempo de execucao). Util para acompanhar o progresso em
+  # execucoes longas sem precisar ler linha por linha.
+  stats_summary_interval_minutes: 10
+
 # ---------------------------------------------------------------------------
 # Detecção de imagem (template matching com OpenCV)
 # ---------------------------------------------------------------------------
