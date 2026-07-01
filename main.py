@@ -121,7 +121,6 @@ def run() -> None:
 
                 time.sleep(post_action_delay)
             elif action.action_type == ActionType.OPEN_CHEST:
-                stash_attempt_tracker.reset()
                 chest_type = state.visible_chest.chest_type
                 _log(f"[chest:{chest_type.value}] clicando em {action.position}")
                 chest_clicker.click(action.position)
@@ -136,6 +135,12 @@ def run() -> None:
                         _log(f"[stash] clicando em {stash_position}")
                         stash_clicker.click(stash_position)
                         bot_stats.record_stash_click()
+                        if stash_attempt_tracker.record_attempt():
+                            _log("[stash] inventario nao esvaziou apos varias tentativas - trocando de aba da stash")
+                            stash_tab_switcher.switch_to_next_tab(stash_position)
+                            bot_stats.record_tab_switch()
+                else:
+                    stash_attempt_tracker.reset()
 
                 time.sleep(post_action_delay)
             else:
